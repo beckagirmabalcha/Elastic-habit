@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Elastic Habit Reminder</title>
+    <style>
+        /* --- DESIGN SYSTEM & CSS VARIABLES --- */
+        :root {
+            --bg-app: #f8fafc;
+            --surface-primary: #ffffff;
+            --surface-secondary: #f1f5f9;
+            --accent-primary: #4f46e5;
+            --accent-primary-hover: #4338ca;
+            --accent-primary-light: #e0e7ff;
+            --text-title: #0f172a;
+            --text-body: #334155;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            
+            --success: #10b981;
+            --success-light: #d1fae5;
+            --warning: #f59e0b;
+            --warning-light: #fef3c7;
+            --danger: #ef4444;
+            --streak-orange: #f97316;
+            
+            --radius-lg: 20px;
+            --radius-md: 14px;
+            
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.05);
+            --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.08);
+            --transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-app);
+            color: var(--text-body);
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        button, input { border: none; background: none; font-family: inherit; }
+        button { cursor: pointer; }
+        input { font-size: 16px; width: 100%; }
+
+        .app-shell {
+            width: 100%;
+            max-width: 460px;
+            background-color: var(--surface-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: var(--shadow-lg);
+            position: relative;
+        }
+
+        header {
+            position: sticky; top: 0; z-index: 30;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+
+        .header-title h1 { font-size: 20px; font-weight: 700; color: var(--text-title); letter-spacing: -0.5px; }
+        .header-title p { font-size: 12px; color: var(--text-muted); font-weight: 500; margin-top: 2px; text-transform: uppercase; }
+
+        .header-actions { display: flex; gap: 10px; }
+        .action-icon-btn {
+            width: 40px; height: 40px; border-radius: var(--radius-md);
+            background-color: var(--surface-secondary); color: var(--text-title);
+            display: flex; align-items: center; justify-content: center; transition: var(--transition);
+        }
+        .action-icon-btn:hover { background-color: var(--accent-primary-light); color: var(--accent-primary); }
+        .action-icon-btn svg { width: 20px; height: 20px; }
+
+        main { flex: 1; padding: 24px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+
+        .habit-card {
+            border: 1px solid var(--border-color); background-color: var(--surface-primary);
+            border-radius: var(--radius-lg); padding: 20px; display: flex; flex-direction: column;
+            gap: 16px; transition: var(--transition); box-shadow: var(--shadow-sm); position: relative; overflow: hidden;
+        }
+
+        .habit-card.due {
+            border-color: var(--accent-primary-light); background-color: #fafaff; box-shadow: var(--shadow-md);
+        }
+        .habit-card.due::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%; background-color: var(--accent-primary);
+        }
+
+        .card-top { display: flex; justify-content: space-between; align-items: flex-start; }
+        .habit-info { max-width: 70%; }
+        .habit-name { font-size: 18px; font-weight: 600; color: var(--text-title); margin-bottom: 6px; word-wrap: break-word; }
+        .habit-status { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; font-weight: 500; }
+        
+        .card-stats { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+        .streak-pill { background-color: var(--warning-light); color: var(--streak-orange); font-weight: 700; font-size: 13px; padding: 4px 10px; border-radius: 20px; display: flex; align-items: center; gap: 4px; }
+        .longest-streak { font-size: 11px; color: var(--text-muted); font-weight: 500; }
+
+        .card-actions { display: flex; gap: 10px; width: 100%; }
+        .btn { flex: 1; height: 48px; border-radius: var(--radius-md); font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; transition: var(--transition); }
+        .btn-primary { background-color: var(--accent-primary); color: white; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.2); }
+        .btn-primary:active { transform: scale(0.98); }
+        .btn-secondary { background-color: var(--surface-secondary); color: var(--text-body); }
+        .btn-danger-icon { width: 48px; height: 48px; flex-shrink: 0; border-radius: var(--radius-md); background-color: #fef2f2; color: var(--danger); display: flex; align-items: center; justify-content: center; transition: var(--transition); }
+        
+        /* New Zen/Completed State */
+        .completed-banner {
+            width: 100%; background-color: var(--success-light); color: #065f46;
+            padding: 12px; border-radius: var(--radius-md); font-size: 13px; font-weight: 600;
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+        }
+
+        .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 60px 20px; color: var(--text-muted); gap: 16px; }
+        .empty-state-icon { width: 80px; height: 80px; border-radius: 50%; background-color: var(--accent-primary-light); color: var(--accent-primary); display: flex; align-items: center; justify-content: center; }
+        
+        /* Modals & Forms */
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(15, 23, 42, 0.4); backdrop-filter: blur(4px); z-index: 100; display: flex; align-items: flex-end; justify-content: center; opacity: 0; visibility: hidden; transition: opacity 0.25s ease; }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal-sheet { width: 100%; max-width: 460px; background-color: var(--surface-primary); border-radius: 24px 24px 0 0; padding: 24px; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); max-height: 85vh; display: flex; flex-direction: column; }
+        @media (min-width: 460px) { .modal-overlay { align-items: center; padding: 16px; } .modal-sheet { border-radius: 24px; transform: translateY(40px); } }
+        .modal-overlay.active .modal-sheet { transform: translateY(0); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-shrink: 0; }
+        .modal-header h2 { font-size: 18px; font-weight: 700; color: var(--text-title); }
+        .modal-close { width: 36px; height: 36px; border-radius: 50%; background-color: var(--surface-secondary); display: flex; align-items: center; justify-content: center; color: var(--text-muted); transition: var(--transition); }
+        .modal-body { overflow-y: auto; flex: 1; padding-right: 4px; }
+        
+        .form-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+        .form-group label { font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; }
+        .input-control { height: 52px; border-radius: var(--radius-md); border: 1.5px solid var(--border-color); padding: 0 16px; font-weight: 500; outline: none; color: var(--text-title); background-color: var(--surface-secondary); }
+        .input-control:focus { border-color: var(--accent-primary); background-color: var(--surface-primary); box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.1); }
+
+        .toast-container { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(100px); z-index: 1000; background-color: var(--text-title); color: white; padding: 12px 20px; border-radius: var(--radius-md); font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 10px; box-shadow: var(--shadow-lg); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); pointer-events: none; }
+        .toast-container.active { transform: translateX(-50%) translateY(0); }
+    </style>
+    <script>
+        const manifest = {
+            name: "Elastic Habit Reminder",
+            short_name: "Elastic Habit",
+            display: "standalone",
+            background_color: "#f8fafc",
+            theme_color: "#4f46e5",
+            icons: [{ src: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48Y2lyY2xlIGN4PSI1MCIgY3k9IjUwIiByPSI1MCIgZmlsbD0iIzRmNDZlNSIvPjxwYXRoIGQ9Ik0zMCA1MCBMNDUgNjUgTDcwIDM1IiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iOCIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+", sizes: "192x192", type: "image/svg+xml" }]
+        };
+        document.write(`<link rel="manifest" href="${URL.createObjectURL(new Blob([JSON.stringify(manifest)], {type: 'application/manifest+json'}))}">`);
+    </script>
+</head>
+<body>
+
+    <div class="app-shell">
+        <header>
+            <div class="header-title">
+                <h1>Elastic</h1>
+                <p id="date-display">Checking date...</p>
+            </div>
+            <div class="header-actions">
+                <button onclick="ui.toggleModal('add-modal')" class="action-icon-btn" title="Create Habit">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                </button>
+            </div>
+        </header>
+
+        <main id="habit-container"></main>
+
+        <div id="add-modal" class="modal-overlay" onclick="ui.handleOverlayClick(event, 'add-modal')">
+            <div class="modal-sheet">
+                <div class="modal-header">
+                    <h2>New Habit</h2>
+                    <button class="modal-close" onclick="ui.toggleModal('add-modal')">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="habit-name-input">Habit Name</label>
+                        <input type="text" id="habit-name-input" class="input-control" placeholder="E.g., Read, Drink Water..." required>
+                    </div>
+                    <button onclick="app.createHabit()" class="btn btn-primary" style="width:100%;">Create Habit</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="app-toast" class="toast-container">
+        <span id="toast-icon">✨</span>
+        <span id="toast-text">Success!</span>
+    </div>
+
+    <script>
+        // --- CONSTANTS ---
+        const STREAK_GRACE_WINDOW_MS = 30 * 60 * 60 * 1000;
+        const CYCLE_COOLDOWN_MS = 12 * 60 * 60 * 1000;      
+        const NEXT_REMINDER_MS = 24 * 60 * 60 * 1000;       
+        const SNOOZE_MS = 30 * 60 * 1000;                   
+        const NAG_INTERVAL_MS = 30 * 60 * 1000; // Nag every 30 minutes if ignored
+
+        // --- CORE STATE ---
+        const app = {
+            habits: JSON.parse(localStorage.getItem('elastic_habits')) || [],
+
+            save() {
+                localStorage.setItem('elastic_habits', JSON.stringify(this.habits));
+                ui.render();
+            },
+
+            createHabit() {
+                const input = document.getElementById('habit-name-input');
+                const name = input.value.trim();
+                if (!name) return;
+
+                const newHabit = {
+                    id: Date.now().toString(),
+                    name: name,
+                    createdAt: Date.now(),
+                    lastCompleted: null,
+                    nextReminder: Date.now(), 
+                    snoozedUntil: null,
+                    currentStreak: 0,
+                    longestStreak: 0,
+                    history: [],
+                    notified: false,
+                    lastNotifiedAt: null // Track exactly when we sent the last push
+                };
+
+                this.habits.push(newHabit);
+                input.value = '';
+                ui.toggleModal('add-modal');
+                ui.showToast('🌱 Habit tracking started');
+                this.save();
+                this.requestNotificationPermissions();
+            },
+
+            deleteHabit(id) {
+                if(confirm('Are you sure you want to delete this habit?')) {
+                    this.habits = this.habits.filter(h => h.id !== id);
+                    ui.showToast('🗑️ Habit removed');
+                    this.save();
+                }
+            },
+
+            markDone(id) {
+                const habit = this.habits.find(h => h.id === id);
+                if (!habit) return;
+
+                const now = Date.now();
+
+                if (habit.lastCompleted) {
+                    const timeGap = now - habit.lastCompleted;
+                    if (timeGap < CYCLE_COOLDOWN_MS) {
+                        ui.showToast('🔄 Time anchor updated');
+                    } else if (timeGap <= STREAK_GRACE_WINDOW_MS) {
+                        habit.currentStreak++;
+                        ui.showToast('🔥 Streak continued!');
+                    } else {
+                        habit.currentStreak = 1;
+                        ui.showToast('⭐ New streak started.');
+                    }
+                } else {
+                    habit.currentStreak = 1;
+                    ui.showToast('✨ First milestone hit!');
+                }
+
+                if (habit.currentStreak > habit.longestStreak) {
+                    habit.longestStreak = habit.currentStreak;
+                }
+
+                habit.lastCompleted = now;
+                habit.history.push(now);
+                
+                // Reset notification states
+                habit.snoozedUntil = null;
+                habit.notified = false;
+                habit.lastNotifiedAt = null;
+
+                // Move next reminder 24 hours forward
+                let nextReminderDate = new Date(now + NEXT_REMINDER_MS);
+                let hour = nextReminderDate.getHours();
+
+                // Safely redirect notifications to 8:00 AM if they fall during sleep hours
+                if (hour >= 22 || hour < 7) {
+                    if (hour >= 22) nextReminderDate.setDate(nextReminderDate.getDate() + 1);
+                    nextReminderDate.setHours(8, 0, 0, 0);
+                }
+
+                habit.nextReminder = nextReminderDate.getTime();
+                this.save();
+            },
+
+            snooze(id) {
+                const habit = this.habits.find(h => h.id === id);
+                if (!habit) return;
+
+                habit.snoozedUntil = Date.now() + SNOOZE_MS;
+                habit.notified = false; 
+                habit.lastNotifiedAt = null;
+                
+                ui.showToast('💤 Snoozed for 30 minutes.');
+                this.save();
+            },
+
+            requestNotificationPermissions() {
+                if ('Notification' in window && Notification.permission === 'default') {
+                    Notification.requestPermission();
+                }
+            },
+
+            backgroundNotificationDaemon() {
+                if (!('Notification' in window) || Notification.permission !== "granted") return;
+
+                const now = Date.now();
+                let stateMutated = false;
+
+                navigator.serviceWorker.ready.then(registration => {
+                    this.habits.forEach(habit => {
+                        if (!habit.nextReminder) return;
+
+                        // Determine if habit is strictly due to be acted upon right now
+                        let isNowActive = false;
+                        if (now >= habit.nextReminder && !habit.snoozedUntil) isNowActive = true;
+                        if (habit.snoozedUntil && now >= habit.snoozedUntil) isNowActive = true;
+
+                        if (isNowActive) {
+                            const timeSinceLastNotify = now - (habit.lastNotifiedAt || 0);
+                            
+                            // Trigger if never notified, OR if 30 mins have passed since last nag
+                            if (!habit.notified || timeSinceLastNotify >= NAG_INTERVAL_MS) {
+                                
+                                const isNag = habit.notified; // If true, it's a follow-up
+                                
+                                registration.showNotification(isNag ? "Still waiting..." : "Time for your habit!", {
+                                    body: `It's time to ${habit.name}.`,
+                                    icon: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48Y2lyY2xlIGN4PSI1MCIgY3k9IjUwIiByPSI1MCIgZmlsbD0iIzRmNDZlNSIvPjxwYXRoIGQ9Ik0zMCA1MCBMNDUgNjUgTDcwIDM1IiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iOCIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+",
+                                    requireInteraction: true,
+                                    data: { id: habit.id },
+                                    actions: [
+                                        { action: 'done', title: '✓ Mark Done' },
+                                        { action: 'snooze', title: '💤 Later (30m)' }
+                                    ]
+                                });
+
+                                habit.notified = true;
+                                habit.lastNotifiedAt = now;
+                                stateMutated = true;
+                            }
+                        }
+                    });
+
+                    if (stateMutated) {
+                        this.save();
+                    }
+                });
+            },
+            
+            // Checks for ?action=... in URL generated by Service Worker clicks
+            processUrlIntents() {
+                const params = new URLSearchParams(window.location.search);
+                const action = params.get('action');
+                const id = params.get('id');
+                
+                if (action && id) {
+                    if (action === 'done') this.markDone(id);
+                    if (action === 'snooze') this.snooze(id);
+                    
+                    // Clean URL so it doesn't run again on manual refresh
+                    window.history.replaceState({}, document.title, window.location.pathname);
+                }
+            }
+        };
+
+        // --- UX RENDERING ---
+        const ui = {
+            formatDynamicCountdown(timestamp, snoozeTimestamp) {
+                const now = Date.now();
+                if (snoozeTimestamp && now < snoozeTimestamp) {
+                    return `Snoozed until ${new Date(snoozeTimestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+                }
+                
+                if (!timestamp) return "Awaiting starting action";
+                if (now >= timestamp) return `Due since ${new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+
+                const diff = timestamp - now;
+                const hours = Math.floor(diff / (60000 * 60));
+                
+                if (hours === 0) return `Due in ${Math.ceil(diff / 60000)}m`;
+                
+                const isToday = new Date().toDateString() === new Date(timestamp).toDateString();
+                return isToday ? `Today at ${new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : `Tomorrow at ${new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+            },
+
+            toggleModal(id) {
+                const modal = document.getElementById(id);
+                if (modal.classList.contains('active')) {
+                    modal.classList.remove('active');
+                } else {
+                    modal.classList.add('active');
+                    if (id === 'add-modal') setTimeout(() => document.getElementById('habit-name-input').focus(), 200);
+                }
+            },
+
+            handleOverlayClick(e, id) {
+                if (e.target.id === id) this.toggleModal(id);
+            },
+
+            showToast(message) {
+                const toast = document.getElementById('app-toast');
+                document.getElementById('toast-text').textContent = message;
+                toast.classList.add('active');
+                setTimeout(() => toast.classList.remove('active'), 2500);
+            },
+
+            render() {
+                const container = document.getElementById('habit-container');
+                container.innerHTML = '';
+
+                if (app.habits.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"></path><path d="M12 6v6l4 2"></path></svg></div>
+                            <h3>No Habits Yet</h3><p>Click the plus icon to start.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                const now = Date.now();
+
+                app.habits.forEach(habit => {
+                    const isDue = (habit.nextReminder && now >= habit.nextReminder && !habit.snoozedUntil) ||
+                                  (habit.snoozedUntil && now >= habit.snoozedUntil);
+
+                    const statusStr = this.formatDynamicCountdown(habit.nextReminder, habit.snoozedUntil);
+                    const card = document.createElement('div');
+                    card.className = `habit-card ${isDue ? 'due' : ''}`;
+
+                    let actionHTML = '';
+                    if (isDue) {
+                        // Buttons visible ONLY when habit is actually due
+                        actionHTML = `
+                            <div class="card-actions">
+                                <button onclick="app.markDone('${habit.id}')" class="btn btn-primary" style="flex:2;">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:16px;height:16px;"><polyline points="20 6 9 17 4 12"></polyline></svg> Done
+                                </button>
+                                <button onclick="app.snooze('${habit.id}')" class="btn btn-secondary" title="Snooze for 30 minutes">💤 Later</button>
+                                <button onclick="app.deleteHabit('${habit.id}')" class="btn-danger-icon" title="Remove Habit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg></button>
+                            </div>
+                        `;
+                    } else {
+                        // Zen Mode: Hidden buttons when completed for the cycle
+                        actionHTML = `
+                            <div class="completed-banner">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:16px;height:16px;"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                Done for now. Back ${new Date(habit.nextReminder).toLocaleDateString() === new Date().toLocaleDateString() ? 'later today' : 'tomorrow'}.
+                            </div>
+                            <button onclick="app.deleteHabit('${habit.id}')" style="position:absolute; top:20px; right:20px; color:var(--danger); opacity:0.5;">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                            </button>
+                        `;
+                    }
+
+                    card.innerHTML = `
+                        <div class="card-top">
+                            <div class="habit-info">
+                                <div class="habit-name">${this.escapeHTML(habit.name)}</div>
+                                <div class="habit-status">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:14px;height:14px;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                    ${statusStr}
+                                </div>
+                            </div>
+                            <div class="card-stats">
+                                <div class="streak-pill">⚡️ ${habit.currentStreak}</div>
+                            </div>
+                        </div>
+                        ${actionHTML}
+                    `;
+                    container.appendChild(card);
+                });
+            },
+            
+            escapeHTML(str) { return str.replace(/[&<>'"]/g, tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)); }
+        };
+
+        // --- INITIALIZATION ---
+        document.getElementById('date-display').textContent = new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+        
+        // 1. Check for notification button clicks from URL
+        app.processUrlIntents();
+        
+        // 2. Render UI
+        ui.render();
+
+        // 3. Start Notification Polling Loop (Every 10 seconds)
+        setInterval(() => {
+            app.backgroundNotificationDaemon();
+            ui.render(); // Refreshes countdowns and triggers UI updates automatically
+        }, 10000);
+
+        // --- SERVICE WORKER (For Actionable Notifications) ---
+        if ('serviceWorker' in navigator) {
+            const swCode = `
+                self.addEventListener('install', (e) => self.skipWaiting());
+                self.addEventListener('activate', (e) => self.clients.claim());
+                
+                self.addEventListener('notificationclick', function(event) {
+                    event.notification.close();
+                    
+                    const action = event.action;
+                    const habitId = event.notification.data.id;
+                    
+                    // Create URL Intent to pass back to the main app window
+                    let targetUrl = new URL('/', self.location.origin);
+                    if (action === 'done') {
+                        targetUrl.searchParams.append('action', 'done');
+                        targetUrl.searchParams.append('id', habitId);
+                    } else if (action === 'snooze') {
+                        targetUrl.searchParams.append('action', 'snooze');
+                        targetUrl.searchParams.append('id', habitId);
+                    } else {
+                        // Normal click on notification body opens app without action
+                    }
+
+                    event.waitUntil(
+                        clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windowClients => {
+                            // Focus existing window if open and navigate to intent
+                            for (let i = 0; i < windowClients.length; i++) {
+                                let client = windowClients[i];
+                                if ('focus' in client) {
+                                    client.navigate(targetUrl.href);
+                                    return client.focus();
+                                }
+                            }
+                            // Otherwise open new window
+                            if (clients.openWindow) {
+                                return clients.openWindow(targetUrl.href);
+                            }
+                        })
+                    );
+                });
+            `;
+            const swBlob = new Blob([swCode], {type: 'application/javascript'});
+            navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(err => console.warn('SW failed:', err));
+        }
+    </script>
+</body>
+</html>
